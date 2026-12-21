@@ -11,6 +11,7 @@ import appSync from '@infra/appSync/main';
 import i18n from '@infra/i18n/main';
 import themePack from '@infra/themepack/main';
 import systemUtil from '@infra/systemUtil/main';
+import autoUpdate from '@infra/autoUpdate/main';
 import logger from '@infra/logger/main';
 import database from '@infra/database/main';
 import audioTag from '@infra/audioTag/main';
@@ -107,6 +108,7 @@ async function bootstrapInfra(windowManager: IWindowManager) {
     themePack.setup(windowManager);
     effectPack.setup(windowManager);
     systemUtil.setup(windowManager, appConfig);
+    autoUpdate.setup(windowManager);
     windowDrag.setup();
     await appTray.setup(windowManager);
     appThumbar.setup(windowManager);

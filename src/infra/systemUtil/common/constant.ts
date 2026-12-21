@@ -31,15 +31,13 @@ export const IPC = {
 
 // ─── Update Sources ───
 
-/** 版本检查源列表（按优先级排列） */
+/** 版本检查源列表（按优先级排列）——个人 fork 渠道：清单由 fork-sync-release 工作流维护 */
 export const UPDATE_SOURCES = [
-    'http://musicfree.v1v.fun/version/desktop.json',
-    'https://gitee.com/maotoumao/MusicFreeDesktop/raw/master/release/version.json',
-    'https://cdn.jsdelivr.net/gh/maotoumao/MusicFreeDesktop@master/release/version.json',
-    'https://gh-proxy.org/https://raw.githubusercontent.com/maotoumao/MusicFreeDesktop/master/release/version.json',
-    'https://raw.githubusercontent.com/maotoumao/MusicFreeDesktop/master/release/version.json',
-    'https://hk.gh-proxy.org/https://raw.githubusercontent.com/maotoumao/MusicFreeDesktop/master/release/version.json',
-    'https://cdn.gh-proxy.org/https://raw.githubusercontent.com/maotoumao/MusicFreeDesktop/master/release/version.json',
+    'https://raw.githubusercontent.com/LeoKeepFighting/MusicFreeDesktop/master/release/version.json',
+    'https://cdn.jsdelivr.net/gh/LeoKeepFighting/MusicFreeDesktop@master/release/version.json',
+    'https://gh-proxy.org/https://raw.githubusercontent.com/LeoKeepFighting/MusicFreeDesktop/master/release/version.json',
+    'https://hk.gh-proxy.org/https://raw.githubusercontent.com/LeoKeepFighting/MusicFreeDesktop/master/release/version.json',
+    'https://cdn.gh-proxy.org/https://raw.githubusercontent.com/LeoKeepFighting/MusicFreeDesktop/master/release/version.json',
 ];
 
 /** contextBridge key */

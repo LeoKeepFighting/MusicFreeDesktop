@@ -9,6 +9,7 @@ import '@infra/pluginManager/preload';
 import '@infra/requestForwarder/preload';
 import '@infra/shortCut/preload';
 import '@infra/systemUtil/preload';
+import '@infra/autoUpdate/preload';
 import '@infra/themepack/preload/main';
 import '@infra/playlist/preload';
 import '@infra/mediaMeta/preload';

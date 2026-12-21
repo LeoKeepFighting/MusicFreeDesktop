@@ -63,7 +63,13 @@
         "skip_version": "Don't remind me for this version",
         "go_download": "Download",
         "download_link": "Download {{index}}",
-        "read_more": "Read more"
+        "read_more": "Read more",
+        "auto_update": "Auto Update",
+        "auto_update_downloading": "Downloading {{percent}}%",
+        "auto_update_verifying": "Verifying…",
+        "auto_update_installing": "Installing, the app will close shortly",
+        "auto_update_failed": "Auto update failed: {{reason}}",
+        "auto_update_hint": "Auto update downloads and installs over the current version; the app will close"
     },
     "search": {
         "placeholder": "Search songs, artists, albums...",

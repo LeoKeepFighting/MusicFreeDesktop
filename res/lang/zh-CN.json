@@ -63,7 +63,13 @@
         "skip_version": "不再提示此版本",
         "go_download": "前往下载",
         "download_link": "下载地址 {{index}}",
-        "read_more": "阅读更多"
+        "read_more": "阅读更多",
+        "auto_update": "自动更新",
+        "auto_update_downloading": "下载中 {{percent}}%",
+        "auto_update_verifying": "校验中…",
+        "auto_update_installing": "安装中，应用即将关闭",
+        "auto_update_failed": "自动更新失败：{{reason}}",
+        "auto_update_hint": "自动更新会下载并覆盖安装，期间应用将关闭"
     },
     "search": {
         "placeholder": "搜索歌曲、歌手、专辑...",

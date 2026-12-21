@@ -63,7 +63,13 @@
         "skip_version": "不再提示此版本",
         "go_download": "前往下載",
         "download_link": "下載地址 {{index}}",
-        "read_more": "閱讀更多"
+        "read_more": "閱讀更多",
+        "auto_update": "自動更新",
+        "auto_update_downloading": "下載中 {{percent}}%",
+        "auto_update_verifying": "驗證中…",
+        "auto_update_installing": "安裝中，應用程式即將關閉",
+        "auto_update_failed": "自動更新失敗：{{reason}}",
+        "auto_update_hint": "自動更新會下載並覆蓋安裝，期間應用程式將關閉"
     },
     "search": {
         "placeholder": "搜尋歌曲、歌手、專輯...",
