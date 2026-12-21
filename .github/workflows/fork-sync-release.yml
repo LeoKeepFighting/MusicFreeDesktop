@@ -210,5 +210,9 @@ jobs:
               run: |
                   set -euo pipefail
                   git add release/version.json
+                  if git diff --cached --quiet; then
+                      echo '清单与远端一致，无需提交'
+                      exit 0
+                  fi
                   git commit -m "chore(release): update manifest to v$VERSION"
                   git push origin master
