@@ -158,15 +158,17 @@ jobs:
                   tag="v$VERSION"
                   merge_sha="${{ steps.merge.outputs.merge_sha }}"
                   # 同版本重建（force）时先清理已有 Release 与 tag；显式报错，不静默吞错
-                  if gh release view "$tag" >/dev/null 2>&1; then
+                  # 注意：merge 步骤加了 upstream 远端后 gh 会优先解析到上游仓库，必须 --repo 钉住本仓库
+                  if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
                       echo "检测到已存在的 Release $tag，删除后重建…"
-                      gh release delete "$tag"
+                      gh release delete "$tag" --repo "$GITHUB_REPOSITORY"
                   fi
                   if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
                       echo "检测到已存在的 tag $tag，经 API 删除…"
                       gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag"
                   fi
                   gh release create "$tag" \
+                      --repo "$GITHUB_REPOSITORY" \
                       --target "$merge_sha" \
                       --title "MusicFree $VERSION" \
                       --notes-file release-notes.md \
