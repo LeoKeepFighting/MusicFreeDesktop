@@ -65,7 +65,6 @@
     "[Fixed] Some downloaded songs skipped to the next track when local playback failed."
   ],
   "download": [
-    "https://musicfree.catcat.work/download",
-    "https://github.com/maotoumao/MusicFreeDesktop/releases/tag/v1.0.2"
+    "https://github.com/LeoKeepFighting/MusicFreeDesktop/releases/tag/v1.0.2"
   ]
 }
