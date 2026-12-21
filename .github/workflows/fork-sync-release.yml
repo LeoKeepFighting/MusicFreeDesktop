@@ -1,0 +1,206 @@
+name: Fork Sync & Release
+
+# 个人 fork 的跟版发布流水线：
+#   1. 定时（每 6 小时）或手动检查上游 maotoumao/MusicFreeDesktop 的最新正式版
+#   2. 有新版时合并 upstream/master，构建 Windows 安装包（与官方 build.yml 相同的构建链）
+#   3. 在本仓库发布 Release（安装包 + SHA256SUMS.txt），并更新 release/version.json
+# fork 版 App 从本仓库 master 的 version.json 检查更新，安装包直链按
+# src/infra/autoUpdate/common/constant.ts 的模板从本仓库 Releases 拼接，实现应用内自动更新。
+#
+# 注意：合并冲突时本工作流会失败，需要手动在 fork 上合并 upstream/master 后重跑。
+
+on:
+    schedule:
+        - cron: '23 */6 * * *'
+    workflow_dispatch:
+        inputs:
+            force:
+                description: '即使已与上游同步也强制构建并发布（同版本会先清理旧 Release 与 tag）'
+                type: boolean
+                default: false
+
+permissions:
+    contents: write
+
+concurrency:
+    group: fork-sync-release
+    cancel-in-progress: false
+
+jobs:
+    sync-and-release:
+        runs-on: windows-latest
+        timeout-minutes: 90
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: master
+                  fetch-depth: 0
+
+            - name: Plan（对比上游最新正式版与 fork 清单）
+              id: plan
+              shell: pwsh
+              run: |
+                  $ErrorActionPreference = 'Stop'
+                  $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/maotoumao/MusicFreeDesktop/releases/latest' -Headers @{'User-Agent' = 'musicfree-fork-sync' }
+                  $upstream = $rel.tag_name -replace '^v', ''
+                  $fork = '0.0.0'
+                  if (Test-Path release/version.json) {
+                      $fork = (Get-Content release/version.json -Raw | ConvertFrom-Json).version
+                  }
+                  $force = '${{ inputs.force }}' -eq 'true'
+                  $should = ($upstream -ne $fork) -or $force
+                  "upstream=$upstream" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+                  "should=$($should.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+                  "上游最新：v$upstream；fork 清单：v$fork；本次发布：$should" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+            - name: Merge upstream/master
+              if: steps.plan.outputs.should == 'true'
+              id: merge
+              shell: pwsh
+              run: |
+                  $ErrorActionPreference = 'Stop'
+                  git config user.name 'github-actions[bot]'
+                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                  git remote add upstream https://github.com/maotoumao/MusicFreeDesktop.git
+                  git fetch --no-tags upstream master
+                  git merge upstream/master --no-edit
+                  if ($LASTEXITCODE -ne 0) {
+                      git merge --abort 2> $null
+                      '合并冲突：请在 fork 上手动合并 upstream/master 后重跑本工作流。' | Add-Content $env:GITHUB_STEP_SUMMARY
+                      throw 'merge upstream/master failed (conflict?)'
+                  }
+                  "merge_sha=$(git rev-parse HEAD)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+            - uses: pnpm/action-setup@v5
+              if: steps.plan.outputs.should == 'true'
+              with:
+                  version: 9
+
+            - uses: actions/setup-node@v5
+              if: steps.plan.outputs.should == 'true'
+              with:
+                  node-version: 22
+                  cache: pnpm
+
+            - name: Install dependencies
+              if: steps.plan.outputs.should == 'true'
+              run: pnpm install --frozen-lockfile
+
+            - name: Read version
+              if: steps.plan.outputs.should == 'true'
+              shell: pwsh
+              run: |
+                  $version = node -p "require('./package.json').version"
+                  "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+            - name: Package app
+              if: steps.plan.outputs.should == 'true'
+              run: pnpm run package
+
+            - uses: ./.github/actions/setup-inno
+              if: steps.plan.outputs.should == 'true'
+
+            - name: Build installer
+              if: steps.plan.outputs.should == 'true'
+              env:
+                  MYAPPID: ${{ secrets.MYAPPID }}
+              run: '& $env:ISCC "/DMyAppVersion=$env:VERSION" "/DMyAppId=$env:MYAPPID" ./release/build-windows.iss'
+
+            - name: Rename setup file
+              if: steps.plan.outputs.should == 'true'
+              shell: pwsh
+              run: |
+                  Rename-Item -Path "./out/MusicFreeSetup.exe" -NewName "MusicFree-$env:VERSION-win32-x64-setup.exe"
+
+            - name: Generate SHA256SUMS
+              if: steps.plan.outputs.should == 'true'
+              shell: pwsh
+              run: |
+                  $ErrorActionPreference = 'Stop'
+                  $name = "MusicFree-$env:VERSION-win32-x64-setup.exe"
+                  $f = Join-Path 'out' $name
+                  if (-not (Test-Path $f)) { throw "installer not found: $f" }
+                  $hash = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+                  "$hash  $name" | Add-Content -Path out/SHA256SUMS.txt -Encoding ascii
+
+            - name: Push merged master
+              if: steps.plan.outputs.should == 'true'
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  git push origin master
+
+            - name: Extract release notes from CHANGELOG
+              if: steps.plan.outputs.should == 'true'
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  awk -v h="## $VERSION" '
+                      {
+                          is_heading = ($0 == h || substr($0, 1, length(h) + 1) == h " ")
+                      }
+                      !found && is_heading { found = 1 }
+                      found && /^## / && !is_heading { exit }
+                      found { print }
+                  ' CHANGELOG.md > release-notes.md
+                  if [ ! -s release-notes.md ]; then
+                      echo "::error::CHANGELOG.md 缺少 '## $VERSION' 小节"
+                      exit 1
+                  fi
+
+            - name: Create GitHub Release
+              if: steps.plan.outputs.should == 'true'
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  tag="v$VERSION"
+                  merge_sha="${{ steps.merge.outputs.merge_sha }}"
+                  # 同版本重建（force）时先清理已有 Release 与 tag
+                  gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+                  git push origin ":refs/tags/$tag" 2>/dev/null || true
+                  gh release create "$tag" \
+                      --target "$merge_sha" \
+                      --title "MusicFree $VERSION" \
+                      --notes-file release-notes.md \
+                      "out/MusicFree-$VERSION-win32-x64-setup.exe" \
+                      out/SHA256SUMS.txt
+
+            - name: Build version manifest
+              if: steps.plan.outputs.should == 'true'
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  tag="v$VERSION"
+                  release_url="https://github.com/LeoKeepFighting/MusicFreeDesktop/releases/tag/$tag"
+                  git show HEAD:release/version.json > previous-version.json 2>/dev/null || echo '{"version":"0.0.0"}' > previous-version.json
+                  rc=0
+                  node scripts/release/build-version-manifest.mjs \
+                      --version "$tag" \
+                      --notes release-notes.md \
+                      --release-url "$release_url" \
+                      --previous previous-version.json \
+                      --extra "$release_url" > version-new.json || rc=$?
+                  if [ "$rc" -eq 3 ]; then
+                      echo '清单版本不高于现有版本，沿用原条目（仅替换下载链接）'
+                      cp release/version.json version-new.json
+                  fi
+                  if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then exit "$rc"; fi
+                  # 下载链接统一指向本仓库 Release 页（fork 渠道）
+                  RELEASE_URL="$release_url" node -e '
+                      const fs = require("fs");
+                      const j = JSON.parse(fs.readFileSync("version-new.json", "utf8"));
+                      j.download = [process.env.RELEASE_URL];
+                      fs.writeFileSync("release/version.json", JSON.stringify(j, null, 2) + "\n");
+                  '
+                  cat release/version.json
+
+            - name: Commit and push version manifest
+              if: steps.plan.outputs.should == 'true'
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  git add release/version.json
+                  git commit -m "chore(release): update manifest to v$VERSION"
+                  git push origin master
